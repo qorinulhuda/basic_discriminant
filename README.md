@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎯 Discriminant Analysis in R
+# 🎯 Basic Discriminant Analysis in R
 **Practicum Documentation — Applied Multivariate Analysis (Analisis Peubah Ganda)**
 
 [![R](https://img.shields.io/badge/Language-R_4.x-276DC3?style=for-the-badge&logo=r&logoColor=white)](https://www.r-project.org/)
