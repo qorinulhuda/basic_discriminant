@@ -1,0 +1,792 @@
+---
+title: 'Praktikum 13-14 APG : Analisis Diskriminan'
+author: "Qorinul Huda"
+date: "2022-11-25"
+output:
+  rmdformats::readthedown:
+    self_contained: true
+---
+
+<marquee width="800" height="40">Terkadang Ambisi Tinggi dapat Menjatuhkan ke Jurang Terdalam, Lakukan versi terbaik dan Tetaplah Bersyukur</marquee>
+
+
+
+<div><img src="foto.jpeg" width="100"  alt="My Image" /></div>
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message=FALSE, warning=FALSE)
+```
+
+# _Pengantar_ {.tabset .tabset-fade .tabset-pills}
+
+<h4>Summary AD</h4>
+<iframe src="Model Deskriminan Linier.pdf" width="800" height="400"></iframe>
+
+* **Analisis diskriminan**: untuk mendeskripsikan atau menjelaskan perbedaan antara dua atau lebih kelompok. Tujuannya adalah untuk menemukan jumlah dimensi terendah yang diperlukan untuk menggambarkan perbedaan kelompok.
+
+* **Analisis klasifikasi**: untuk mengurutkan objek (observasi) menjadi dua atau lebih kelas berlabel. Penekanannya adalah mendapatkan aturan yang dapat digunakan untuk menetapkan objek baru secara optimal ke kelas berlabel.
+
+* **Analisis klasifikasi** merupakan aspek prediksi dari analisis diskriminan yang merupakan aspek deskriptif.
+
+## KONSEP DASAR ANALISIS DISKRIMINAN
+* Analisis diskriminan berusaha menemukan sekumpulan fungsi yang dapat digunakan untuk memisahkan pengamatan ke dalam kelompok yang diketahui
+
+* Untuk menggunakan prosedur ini beberapa elemen harus diketahui sebelum analisis:
+- Jumlah grup harus diketahui.
+- Harus ada kumpulan data “pelatihan” dengan indikator keanggotaan kelompok untuk setiap mata pelajaran.
+
+* Setelah analisis tersebut diselesaikan, seseorang kemudian akan dapat mengklasifikasikan pengamatan baru tanpa mengetahui keanggotaan kelompok secara apriori.
+
+## ASUMSI ANALISIS DISKRIMINAN
+* normalitas multivariat,
+* independensi kasus,
+* homogenitas kovarian kelompok
+
+
+# _Penerapan 1 Suhu Baja (Buku Alvin)_ {.tabset .tabset-fade .tabset-pills}
+
+* $y_1$ = titik luluh
+* $y_2$ = ultimate strength
+
+### Load data
+```{r}
+y1<-c(33,36,35,38,40,35,36,38,39,41,43,41)
+y2<-c(60,61,64,63,65,57,59,59,61,63,65,59)
+grup<-c(1,1,1,1,1,2,2,2,2,2,2,2)
+data1<-data.frame(y1,y2,grup)
+names(data1)<-c("y1","y2","group")
+data1$group<-as.factor(data1$group)
+data1
+```
+
+### Menentukan nilai a
+* untuk memaksimalkan fungsi diskriminan $z=a^Ty$ maka nilai dapat dicari dengan
+* $a=(S_{pl})^-1\times (\bar y_1 -\bar y_2)$
+* Sedangkan S pooled dapat dihitung sebagai berikut $S_{pl}=\frac {1}{n_1+n_2-1}\times(W_1+W_2)$ dengan $W_1=(n_1-1)S_1$ dan $W_2=(n_2-1)S_2$
+
+```{r}
+library(dplyr)
+datat1<-data1 %>%filter(group==1) %>% select(y1,y2)
+datat1
+datat2<-data1 %>%filter(group==2) %>% select(y1,y2)
+datat2
+```
+
+```{r}
+S1<-cov(datat1)
+S1
+S2<-cov(datat2)
+S2
+```
+
+```{r}
+# Matriks rata-rata untuk setiap grup
+ybar1<-apply(datat1[,1:2],2,mean)
+ybar2<-apply(datat2[,1:2],2,mean)
+ybar1
+ybar2
+```
+
+```{r}
+# Menentukan Spooled n1=5,n2=7
+Spooled<-function(S1,S2,n1,n2){
+  W1<-(n1-1)*S1
+  W2<-(n2-1)*S2
+  Sp<-(1/(n1+n2-2))*(W1+W2)
+  return(Sp)
+}
+Spl<-Spooled(S1,S2,5,7)
+Spl
+```
+```{r}
+# Menentukan nilai a
+a<-solve(Spl)%*%(ybar1-ybar2)
+a
+```
+* **Interpretasi** Hasil menunjukkan untuk nilai a adalah -1.633 dan 1.820, maka dari itu fungsi diskriminan nya adalah sebagai berikut $z=a^T y=-1.633 y_1 +1.819 y_2$
+
+# _Penerapan 2_ {.tabset .tabset-fade .tabset-pills}
+
+*soal pertama*
+
+Empat pengukuran dilakukan pada dua spesies kutu
+kumbang (Lubischew 1962). jenis kumbang adalah
+
+jenis kumbangnya 
+1: Haltica Oleracea
+2: Haltica Carduorum
+
+x1 = jarak alur melintang dari batas posterior prothorax (μm),
+x2 = panjang elytra (dalam 0,01 mm),
+x3 = panjang sambungan antena kedua (μm),
+x4 = panjang sambungan antena ketiga (μm).
+
+Pertanyaan:
+(a) Tentukan vektor koefisien fungsi diskriminan.
+(b) Hitung uji-t untuk masing-masing variabel.
+
+#Anggapannya kita tidak membagi datanya untuk testing dan training
+
+```{r }
+library(readxl)
+library(dplyr)
+
+(datameasur <- read_excel("Pertemuan 13_2.xlsx"))#masukkan datanya 
+
+(oleracea<-filter(datameasur[1:4],datameasur$Haltica=="1"))#Partisi hanya jenis haltica oleracea
+
+(calduarum<-filter(datameasur[1:4],datameasur$Haltica=="2"))#Partisi hanya jenis haltica calduarum
+
+(n1 <- nrow(oleracea))#Jumlah Obs dari haltica olearacea
+(n2 <-nrow(calduarum))#Jumlah Obs dari haltica calduarum
+```
+*Uji Asumsi*
+*Multivariate Normal*
+```{r }
+library(MVN) # Uji multivariate normal jika skala datanya numerik 
+mvn(data = datameasur[,c(1:4)], multivariatePlot = "qq")
+```
+Dari grafik Chi-Square QQ Plot diatas, dapat dilihat bahwasanya secara umum terbentuk garis linear X = Y, maka dapat dikatakan bahwa data berdistribusi multivariate normal.
+
+*Matriks Ragam-peragam antar kategori sama*
+```{r }
+library(biotools)
+#melakukan uji statistik Box’s M di R dapat menggunakan fungsi boxM.
+boxM(data = datameasur[, c(1:4)], grouping = datameasur$Haltica)
+```
+Output diatas menunjukkan bahwa dengan tingkat signifikansi 5%, didapat keputusan untuk gagal tolak hipotesis nol sehingga tidak terdapat perbedaan matriks ragam peragamnya dan dapat digunakan model diskriminan linear
+
+
+*Terdapat perbedaan rata-rata antar kategori*
+H0 : Tidak terdapat perbedaan rata-rata skor diskriminan antar kelompok secara multivariat
+H1 : terdapat perbedaan rata-rata skor diskriminan antar kelompok secara multivariat
+
+```{r }
+
+(wilk <- manova(formula = cbind(datameasur$x1, datameasur$x2, datameasur$x3,datameasur$x4)~datameasur$Haltica))
+summary(object = wilk, test = "Wilks")
+```
+otput diatas menunjukkan bahwa dengan tingkat signifikansi 5%, didapat keputusan untuk menolak hipotesis nol atau dengan kata lain terdapat perbedaan rata-rata (nilai variabel prediktor) antar kategori
+
+Selain itu, untuk memeriksa korelasi dan multikolinieritas antar variabel independen dapat menjalankan perintah berikut
+
+```{r }
+#Correlation dan multikolinearity check
+kor<-cor(datameasur[,1:4])
+kor
+```
+Kemudian dilakukan canonical discriminant analysis (analisis diskriminan kanonik) untuk melihat hubungan antara variabel diskriminan dengan variabel independen secara multivariat
+
+```{r }
+library(candisc)
+#Canonical Correlation (CC)
+cc<-candisc(wilk)
+cc
+
+```
+#Eigenvalue 
+menunjukan ada tidaknya multikolinearitas antar variabel. Didapatkan nilai Eigenvalue = 3.4421.
+Dikarenakan nilai eigenvalue tidak mendekati 0, maka tidak terjadi multikolinearitas antar variabel independen.
+#Canonical Corellation
+Canonical Correlation (CC)=0.77488, artinya bahwa hubungan antara variabel diskriminan dengan variabel independen secara multivariat sebesar 077488 atau besarnya (CC)²= (0.77488)²= 0,600.
+
+#Jadi 
+dapat disimpulkan bahwa 60% variasi antara Haltica Oleracea dan Haltica Carduorum dapat dijelaskan oleh variabel X1, x2,x3 dan x4).
+
+
+*Memulai Analisis Diskriminan*
+
+*secara manual*
+*Hitung rata-rata*
+```{r }
+(xbaroleracea <-colMeans(oleracea))
+(xbarcalduarum <-colMeans(calduarum))
+```
+*Hitung Spool*
+```{r }
+(s.pool<-((n1-1)*cov(datameasur[,1:4])+(n2-
+1)*cov(datameasur[,1:4]))/(n1+n2-2))
+```
+*Hitung Koefisien a*
+
+```{r }
+(koef.a<-solve(s.pool)%*%(xbaroleracea-xbarcalduarum))
+```
+###Menghitung cut off/ cuting score###
+```{r }
+(m<-0.5*((xbaroleracea-xbarcalduarum)%*%solve(s.pool)%*%(xbaroleracea+xbarcalduarum)))
+
+```
+sehingga di peroleh persamaan pembeda 
+formulasimya ada di buku jhonson ya 
+
+```{r }
+y1 <- t(koef.a)%*%xbaroleracea
+y1
+y2 <-t(koef.a)%*%xbarcalduarum
+y2
+```
+*Analisis Diskriminan Dengan Menggunakan Package membentuk fungsi diskriminan*
+
+Linear Discriminant An. with Jacknifed Prediction
+
+```{r }
+library(MASS)
+fit <- lda(Haltica~., data =  datameasur)
+fit
+```
+berdasarkan hasil output, maka persamaan yang terbentuk adalah terbentuk satu persamaan :
+$$
+y cap = -0.09481540x1+0.04188462x2+0.01424428x3+0.03939467x4
+$$
+Kemudian akan dilakukan prediksi untuk menentukan kelas peluang anggota setiap kelas dan diskriminan linear, serta membandingkan data asli dengan data prediksi. dapat dijalankan dengan syntax sebagai berikut :
+
+```{r }
+#membuat prediksi 
+predik <-predict(fit,datameasur)
+predik
+```
+Selanjutnya, kita bisa melihat seberapa banyak kesalahan klasifikasi yang dilakukan oleh model yang terbentuk.
+
+```{r }
+#confussion table 
+conf <-table(datameasur$Haltica,predict(fit)$class)
+conf
+```
+#hit Ratio
+```{r }
+#cek akurasinya dengan Hit Ratio   
+hit <- sum(diag(prop.table(conf)))
+hit
+```
+#APER 
+```{r }
+aper= 1-hit
+aper
+```
+
+# _Penerapan 3_ {.tabset .tabset-fade .tabset-pills}
+
+
+*Pertanyaannya*
+
+Data yang digunakan pada tutorial ini menunjukkan komposisi kimia dari 48 
+spesimen tembikar Romawi-Inggris, ditentukan oleh spektrofotometri serapan 
+atom, untuk sembilan oksida (Tubb et all., 1980). Selain komposisi kimia pot, lokasi 
+tungku pembakaran di mana tembikar ditemukan juga dicatat. Untuk data ini, yang 
+menjadi perhatian adalah apakah tembikar memiliki komposisi kimia yang berbeda 
+terkait dengan lokasi tungku pembakaran. Dan komposisi apa yang menyebabkan 
+perbedaan tersebut?
+
+
+*jawab:*
+
+langkah-langkah:
+1.Menyiapkan data dengan input data di excel atau juga bisa langsung dari R
+```{r }
+
+# library yang digunakan dalam tutorial ini
+# jika belum terinstall, silakan diinstall terlebih dahulu kemudian diaktifkan librarynya
+library(MASS)
+library(stringi)
+library(tidyverse)
+library(caret)
+library(MVN)
+library(biotools)
+```
+
+*Import Data*
+
+```{r}
+pot <- read.csv("pertemuan 13.csv")
+knitr::kable(head(pot, 10))
+str(pot)
+```
+
+Ubah Target Data (kiln) menjadi tipe Factor
+
+```{r}
+pot$kiln <- as.factor(pot$kiln)
+summary(pot)
+```
+
+*Uji Manova Untuk Melihat Adanya Perbeda*
+```{r}
+mnv <- manova(cbind(Al2O3,Fe2O3,MgO,CaO,Na2O,K2O,TiO2,MnO,BaO)~kiln, 
+data=pot)
+summary(mnv)
+```
+Terlihat bahwa tolak H0 sehingga ada perbedaan yang signifikan
+*Uji Asumsi Analisis Diskriminan*
+
+*Uji Homogenitas*
+
+$$
+Hipotesis \ statistik:\\
+H_0 : \ Sigma_1 \ = \ sigma_2\ = \ sigma_3\\
+H_1 : \ Minimal\ ada \ satu \ yang \ berbeda\ sigma_l \ tidak\ sama \ dengan \ sigma_m\\
+
+$$
+```{r}
+
+boxM(pot[, -length(pot)], pot[, length(pot)])
+```
+
+Terlihat bahwa tidak memenuhi asumsi homogenitas (tolak H0). Namun pada 
+tutorial kali ini akan dianggap memenuhi asumsi homogenitas
+
+*Uji Normalitas*
+
+```{r}
+mvn(pot[, -length(pot)])
+```
+Terlihat bahwa data tidak semuanya berdistribusi normal. Tetapi pada tutorial 
+kali ini akan dianggap memenuhi asumsi normalitas.
+
+*Buat model*
+
+```{r}
+set.seed(123)
+k <- length(levels(pot$kiln))
+n <- nrow(pot)
+
+# data training sebanyak
+idx <- sample(1:n, 36)
+pot.tr <- pot[idx,] #data training
+pot.ts <- pot[-idx,] #data testing
+
+# Analisis Diskriminan
+fit<-lda(kiln~.,data=pot.tr)
+# Output dari analisis diskriminan
+fit
+```
+
+*Scores*
+
+```{r}
+
+zscore <- predict(fit,pot[,-10])
+knitr::kable(head(zscore$x, 10))
+```
+
+
+*Korelasi*
+
+Korelasi antara var original dengan discriminant score
+
+```{r}
+
+
+kor1 <- t(cor(zscore$x[,1],pot[,-10]))
+kor2 <- t(cor(zscore$x[,2],pot[,-10]))
+tabkor<-data.frame(kor1,kor2)
+tabkor
+
+```
+*Lakukan Prediksi Data Testing*
+
+```{r}
+pred <- predict(fit,pot.ts[,-10])
+pred
+```
+
+*Penilaian akurasi hasil prediksi*
+```{r}
+
+# percent correct for each category of k
+ct <- table(pot.ts$kiln, pred$class)
+ct
+```
+Terlihat bahwa model berhasil mengklasifikasikan semua data dengan benar
+
+```{r}
+
+# total percent correct
+sum(diag(prop.table(ct)))
+```
+*Plot LDA*
+```{r}
+lda.data <- cbind(pot.tr, predict(fit)$x)
+ggplot(lda.data, aes(LD1, LD2)) +
+geom_point(aes(color = as.factor(kiln))) +
+theme_minimal()
+```
+
+# _Penerapan 4_ {.tabset .tabset-fade .tabset-pills}
+
+*SOAL 3*
+SOAL UAS APG 2020/2021 NOMOR 3
+Ada di File drive ya teman2
+```{r}
+#Yang diketahui soal
+(xbar.HM<-matrix(c(204.4,406.6),2))
+(xbar.M<-matrix(c(130,355),2))
+s11.HM<-270.4
+s22.HM<-117.6
+s11.M<-236.6
+s22.M<-92.9
+r12.HM<-0.5492
+r12.M<-0.4925
+```
+Pengerjaan:
+```{r}
+#Matrik ragam peragaman HM
+(s.HM<-matrix(c(s11.HM^2,r12.HM*s11.HM*s22.HM,r12.HM*s11.HM*s22.HM,s22.HM^2),2))
+#Matrik ragam peragam  M
+(s.M<-matrix(c(s11.M^2,r12.M*s11.M*s22.M,r12.M*s11.M*s22.M,s22.M^2),2))
+#masing- masing jumlah observasinya
+
+n1<-60
+n2<-45
+(sp<-((n1-1)/((n1-1)+(n2-1)))*s.HM+((n2-1)/((n1-1)+(n2-1)))*s.M)
+```
+```{r}
+##PERSAMAAN PEMBEDA##
+(acap<-t(xbar.HM-xbar.M)%*%solve(sp))
+```
+```{r}
+###Menghitung cut off###
+(m<-0.5*(t(xbar.HM-xbar.M)%*%solve(sp)%*%(xbar.HM+xbar.M)))
+
+x0<-matrix(c(150,400),2)
+(ycap0<-(acap)%*%x0)
+
+```
+
+# _Penerapan 5_ {.tabset .tabset-fade .tabset-pills}
+
+EXAMPLE 11.7 JOHNSON HAL 627 (X~normal dan matriks covariance diasumsikan sama)
+
+![](1.png)
+
+```{r}
+
+library(rrcov)
+data("salmon")
+head(salmon)
+salmon<-salmon[ ,-1]
+summary(salmon)
+
+```
+
+```{r}
+##Buat Subset alaska###
+(alaska<-subset(salmon, salmon$Origin=="Alaskan"))
+##Buat Subset Canadian###
+(canada<-subset(salmon, salmon$Origin=="Canadian"))
+```
+
+```{r}
+###Running Plot###
+plot(alaska$Freshwater,alaska$Marine,pch=20,col=2,xlim=c(50,200),ylim=c(300,550),main="Plot of Scale Size of Salmon",xlab="Freshwater Scale diameter",ylab="Marine Scale Diameter")
+points(canada$Freshwater,canada$Marine,col=3,pch=15)
+legend("topright",legend=c("Alaskan Salmon","Canadian Salmon"),pch=c(20,15), col=c(2:3))
+```
+
+```{r}
+###HItung group Means dan S pooled###
+n1<-nrow(alaska)
+n2<-nrow(canada)
+
+(alaska.means<-apply(alaska[,1:2],2,mean))
+(canada.means<-apply(canada[,1:2],2,mean))
+
+(alaska_cov<-cov(alaska[,1:2]))
+(canada_cov<-cov(canada[,1:2]))
+
+(sp<-((n1-1)/((n1-1)+(n2-1)))*alaska_cov+((n2-1)/((n1-1)+(n2-1)))*canada_cov)
+```
+
+```{r}
+###Menghitung cut off###
+(m<-0.5*((alaska.means-canada.means)%*%solve(sp)%*%(alaska.means+canada.means)))
+
+(func<-(alaska.means-canada.means)%*%solve(sp))
+
+species.prediction<-apply(salmon[,1:2],1,function(y) {
+  func<-func%*%y
+  ifelse(func>m,"Alaska","Canadian")
+})
+
+species.prediction
+table(salmon$Origin,species.prediction,dnn = c("Actual Group","Predicted Group"))
+```
+![](2.png)
+
+# _Penerapan 6_ {.tabset .tabset-fade .tabset-pills}
+
+![](3.png)
+
+The admission officer of a business school has used an “index” of 
+undergraduate grade point average (GPA) and graduate management aptitude 
+test (GMAT) scores to help decide which applicants should be admitted to the 
+school’s graduate programs.
+Keterangan pada kolom Admit :
+• Kode 1 = Admit
+• Kode 2 = Do not Admit
+• Kode 3 = Borderline
+a. Tentukan fungsi diskriminan yang terbentuk!
+b. Hitung t-test untuk setiap variabel!
+#Anggapannya kita tidak membagi datanya untuk testing dan training
+
+```{r }
+library(readxl)
+library(dplyr)
+
+(tugas <- read_excel("PENUGASAN.xlsx"))#masukkan datanya
+str(tugas)
+tugas$Admit <- as.factor(tugas$Admit)
+summary(tugas)
+
+(ad<-filter(tugas[1:2],tugas$Admit=="1"))#Partisi hanya jenis admit
+
+(doadmit<-filter(tugas[1:2],tugas$Admit=="2"))#Partisi hanya jenis do not admit
+
+(boarderline<-filter(tugas[1:2],tugas$Admit=="3"))#Partisi hanya jenis borderline
+
+(n1 <- nrow(ad))#Jumlah Obs dari admit
+(n2 <-nrow(doadmit))#Jumlah Obs dari do nt admid
+(n3 <- nrow(boarderline))#Jumlah Obs dari borderline
+```
+*Uji Asumsi*
+*Multivariate Normal*
+```{r }
+library(MVN) # Uji multivariate normal jika skala datanya numerik 
+
+mvn(data = tugas[,c(1:2)],mvnTest = "mardia",multivariatePlot = "adj",showOutliers = F)
+```
+Dari grafik Chi-Square QQ Plot diatas, dapat dilihat bahwasanya secara umum terbentuk garis linear X = Y, maka dapat dikatakan bahwa data berdistribusi multivariate normal.
+
+*Matriks Ragam-peragam antar kategori sama*
+```{r }
+library(biotools)
+#melakukan uji statistik Box’s M di R dapat menggunakan fungsi boxM.
+boxM(tugas[,c(1:2)],tugas$Admit)
+```
+Output diatas menunjukkan bahwa dengan tingkat signifikansi 5%, didapat keputusan untuk gagal tolak hipotesis nol sehingga tidak terdapat perbedaan matriks ragam peragamnya dan dapat digunakan model diskriminan linear
+
+*Terdapat perbedaan rata-rata antar kategori*
+H0 : Tidak terdapat perbedaan rata-rata skor diskriminan antar kelompok secara multivariat
+H1 : terdapat perbedaan rata-rata skor diskriminan antar kelompok secara multivariat
+
+```{r }
+
+(wilk <- manova(formula = cbind(tugas$GPA, tugas$GMAT)~tugas$Admit))
+summary(object = wilk, test = "Wilks")
+```
+utput diatas menunjukkan bahwa dengan tingkat signifikansi 5%, didapat keputusan untuk menolak hipotesis nol atau dengan kata lain terdapat perbedaan rata-rata (nilai variabel prediktor) antar kategori
+
+Selain itu, untuk memeriksa korelasi dan multikolinieritas antar variabel independen dapat menjalankan perintah berikut
+
+```{r }
+#Correlation dan multikolinearity check
+kor<-cor(tugas[,1:2])
+kor
+```
+Kemudian dilakukan canonical discriminant analysis (analisis diskriminan kanonik) untuk melihat hubungan antara variabel diskriminan dengan variabel independen secara multivariat
+
+```{r }
+library(candisc)
+#Canonical Correlation (CC)
+cc<-candisc(wilk)
+cc
+
+```
+#Eigenvalue 
+*untuk fungsi deskriminan yang pertama*
+menunjukan ada tidaknya multikolinearitas antar variabel. Didapatkan nilai Eigenvalue = 5,6404.Dikarenakan nilai eigenvalue tidak mendekati 0, maka tidak terjadi multikolinearitas antar variabel independen.
+
+*untuk fungsi deskriminan yang kedua*
+menunjukan ada  multikolinearitas antar variabel. Didapatkan nilai Eigenvalue = 0.19061.Dikarenakan nilai eigenvalue mendekati 0, maka tidak terjadi multikolinearitas antar variabel independen.
+
+
+#Canonical Corellation
+*Canonical Correlation pertama*
+(CC)=0.8495, artinya bahwa hubungan antara variabel diskriminan dengan variabel independen secara multivariat sebesar 0.8495 atau besarnya (CC)²= (0.8495)²= 0,721.
+#Jadi 
+dapat disimpulkan bahwa 72,1% variasi antara ketiga jenis Admid  dapat dijelaskan oleh variabel GPA dan GMAT ).
+
+
+*Memulai Analisis Diskriminan*
+
+
+*Analisis Diskriminan Dengan Menggunakan Package membentuk fungsi diskriminan*
+
+Linear Discriminant An. with Jacknifed Prediction
+
+```{r }
+library(MASS)
+fit <- lda(Admit~., data =  tugas)
+fit
+```
+berdasarkan hasil output, maka persamaan yang terbentuk adalah terbentuk satu persamaan :
+$$
+ycap1 = -5.008766354GPA-0.008568593GMAT\\
+ycap2 = 1.87668220GPA-0.01445106GMAT\\
+$$
+Kemudian akan dilakukan prediksi untuk menentukan kelas peluang anggota setiap kelas dan diskriminan linear, serta membandingkan data asli dengan data prediksi. dapat dijalankan dengan syntax sebagai berikut :
+
+```{r }
+#membuat prediksi 
+predik <-predict(fit,tugas)
+predik
+```
+Selanjutnya, kita bisa melihat seberapa banyak kesalahan klasifikasi yang dilakukan oleh model yang terbentuk.
+
+```{r }
+#confussion table 
+conf <-table(tugas$Admit,predict(fit)$class)
+conf
+```
+#hit Ratio
+```{r }
+#cek akurasinya dengan Hit Ratio   
+hit <- sum(diag(prop.table(conf)))
+hit
+```
+#APER 
+```{r }
+aper= 1-hit
+aper
+```
+
+# _Penerapan 7 Diskriminan Fisher 3 Populasi_ {.tabset .tabset-fade .tabset-pills}
+
+![](4.png)
+
+```{r}
+x1<-matrix(c(-2,0,-1,5,3,1),3,2)
+x1
+x2<-matrix(c(0,2,1,6,4,2),3,2)
+x2
+x3<-matrix(c(1,0,-1,-2,0,-4),3,2)
+x3
+xbar1<-matrix(c(colMeans(x1)),2,1)
+xbar1
+xbar2<-matrix(c(colMeans(x2)),2,1)
+xbar2
+xbar3<-matrix(c(colMeans(x3)),2,1)
+xbar3
+xbar<-(xbar1+xbar2+xbar3)/3
+xbar
+```
+![](5.png)
+
+![](7.png)
+
+![](8.png)
+
+```{r}
+B<-(xbar1-xbar)%*%t(xbar1-xbar)+(xbar2-xbar)%*%t(xbar2-xbar)+(xbar3-xbar)%*%t(xbar3-xbar)
+B
+W<-2*(var(x1)+var(x2)+var(x3))
+W
+```
+
+![](8.png)
+
+```{r}
+E<-solve(W)%*%B
+E
+Spl = W/(3+3+3-3)
+eigen(E)
+I = diag(2)
+g.1 = E-eigen(E)$values[1]*I
+g.2 = E-eigen(E)$values[2]*I
+ve1.g.1 = eigen(g.1)$vectors[,1]
+ve2.g.1 = eigen(g.1)$vectors[,2]
+ve1.g.2 = eigen(g.2)$vectors[,1]
+ve2.g.2 = eigen(g.2)$vectors[,2]
+# Normalisasi Vektor
+library(ppls)
+a = normalize.vector(ve1.g.1)
+b = normalize.vector(ve2.g.1)
+c = normalize.vector(ve1.g.2)
+d = normalize.vector(ve2.g.2)
+a
+b
+c
+d
+```
+![](9.png)
+
+<p>Deteksi Kuadratik Separate <a href="https://rpubs.com/nadhifanhf/discriminant-analysis">Kak Nadhifan STIS 54</a></p>
+
+# _Soal PPT Pertemuan 13_ {.tabset .tabset-fade .tabset-pills}
+
+## SOAL 1   
+
+![](10.png)
+
+```{r}
+x1 = matrix(c(3,2,4,7,4,7),3,2)
+x2 = matrix(c(6,5,4,9,7,8),3,2)
+xbar.1 = matrix(c(colMeans(x1)),2,1)
+xbar.2 = matrix(c(colMeans(x2)),2,1)
+xbar.1
+xbar.2
+Spl = matrix(c(1,1,1,2),2,2)
+
+# Jawaban A
+a=t(xbar.1-xbar.2)%*%solve(Spl)  #fungsi diskrim linier = -2x1
+
+
+# Jawaban B
+x.o = matrix(c(2,7),2,1)
+ybar.1 = a%*%xbar.1
+ybar.1
+ybar.2 = a%*%xbar.2
+ybar.2
+
+# cutting score
+m.kep = 0.5*(ybar.1+ybar.2)
+m.kep
+
+# Cek
+a%*%x.o  # > m.kep --> masuk pi.1
+```
+
+## Nomor 2
+
+![](11.png)
+
+![](12.png)
+
+```{r}
+# Diolah secara ghaib diperoleh :
+xbar.1 = matrix(c(109.475,20.267),2,1)
+xbar.1
+xbar.2 = matrix(c(87.4,17.633),2,1)
+xbar.2
+s1 = matrix(c(352.644,-11.818,-11.818,4.082),2,2)
+s2 = matrix(c(200.705, -2.589,-2.589,4.464),2,2)
+s1
+s2
+Spl = matrix(c(276.675,-7.204,-7.204,4.273),2,2)
+Spl
+
+# Bagian A
+a=t(xbar.1-xbar.2)%*%solve(Spl)
+a  #fungsi klasifikasi linier 
+
+#Cutting score
+m.kep = 0.5*(a%*%xbar.1+a%*%xbar.2)
+m.kep
+```
+![](13.png)
+
+# _Soal UAS (Pertemuan 14)_ {.tabset .tabset-fade .tabset-pills}
+
+![](14.png)
+
+# _Dokumentasi Praktikum_ {.tabset .tabset-fade .tabset-pills}
+
+<h4>Dokumentasi MVN</h4>
+<iframe src="fotolast.pdf" width="800" height="400"></iframe>
+
+<marquee width="800" height="40">Terkadang Ambisi Tinggi dapat Menjatuhkan ke Jurang
+Terdalam, Lakukan versi terbaik dan Tetaplah Bersyukur</marquee>
+Matahari yang terbit di pertemuan 1 dan berjalan di setiap pertemuan yang hangat, kini akan
+tenggelam dalam senja di sebuah perpisahan yang hangat. Waktu yang menjadi saksi atas
+bertahanya kerja keras kita selama ini. Semoga di malam hari, bisa tidur nyenyak tanpa ada
+rasa dendam. Semoga sukses ke depannya !!!
+

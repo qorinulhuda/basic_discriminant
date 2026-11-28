@@ -1,0 +1,141 @@
+---
+title: "Untitled"
+author: "DHEA PRAWIDIA"
+date: "11/24/2022"
+output: html_document
+---
+
+The admission officer of a business school has used an “index” of 
+undergraduate grade point average (GPA) and graduate management aptitude 
+test (GMAT) scores to help decide which applicants should be admitted to the 
+school’s graduate programs.
+Keterangan pada kolom Admit :
+• Kode 1 = Admit
+• Kode 2 = Do not Admit
+• Kode 3 = Borderline
+a. Tentukan fungsi diskriminan yang terbentuk!
+b. Hitung t-test untuk setiap variabel!
+#Anggapannya kita tidak membagi datanya untuk testing dan training
+
+```{r }
+library(readxl)
+library(dplyr)
+
+(tugas <- read_excel("PENUGASAN.xlsx"))#masukkan datanya
+str(tugas)
+tugas$Admit <- as.factor(tugas$Admit)
+summary(tugas)
+
+(ad<-filter(tugas[1:2],tugas$Admit=="1"))#Partisi hanya jenis admit
+
+(doadmit<-filter(tugas[1:2],tugas$Admit=="2"))#Partisi hanya jenis do not admit
+
+(boarderline<-filter(tugas[1:2],tugas$Admit=="3"))#Partisi hanya jenis borderline
+
+(n1 <- nrow(ad))#Jumlah Obs dari admit
+(n2 <-nrow(doadmit))#Jumlah Obs dari do nt admid
+(n3 <- nrow(boarderline))#Jumlah Obs dari borderline
+```
+*Uji Asumsi*
+*Multivariate Normal*
+```{r }
+library(MVN) # Uji multivariate normal jika skala datanya numerik 
+
+mvn(data = tugas[,c(1:2)],mvnTest = "mardia",multivariatePlot = "adj",showOutliers = F)
+```
+Dari grafik Chi-Square QQ Plot diatas, dapat dilihat bahwasanya secara umum terbentuk garis linear X = Y, maka dapat dikatakan bahwa data berdistribusi multivariate normal.
+
+*Matriks Ragam-peragam antar kategori sama*
+```{r }
+library(biotools)
+#melakukan uji statistik Box’s M di R dapat menggunakan fungsi boxM.
+boxM(tugas[,c(1:2)],tugas$Admit)
+```
+Output diatas menunjukkan bahwa dengan tingkat signifikansi 5%, didapat keputusan untuk gagal tolak hipotesis nol sehingga tidak terdapat perbedaan matriks ragam peragamnya dan dapat digunakan model diskriminan linear
+
+*Terdapat perbedaan rata-rata antar kategori*
+H0 : Tidak terdapat perbedaan rata-rata skor diskriminan antar kelompok secara multivariat
+H1 : terdapat perbedaan rata-rata skor diskriminan antar kelompok secara multivariat
+
+```{r }
+
+(wilk <- manova(formula = cbind(tugas$GPA, tugas$GMAT)~tugas$Admit))
+summary(object = wilk, test = "Wilks")
+```
+utput diatas menunjukkan bahwa dengan tingkat signifikansi 5%, didapat keputusan untuk menolak hipotesis nol atau dengan kata lain terdapat perbedaan rata-rata (nilai variabel prediktor) antar kategori
+
+Selain itu, untuk memeriksa korelasi dan multikolinieritas antar variabel independen dapat menjalankan perintah berikut
+
+```{r }
+#Correlation dan multikolinearity check
+kor<-cor(tugas[,1:2])
+kor
+```
+Kemudian dilakukan canonical discriminant analysis (analisis diskriminan kanonik) untuk melihat hubungan antara variabel diskriminan dengan variabel independen secara multivariat
+
+```{r }
+library(candisc)
+#Canonical Correlation (CC)
+cc<-candisc(wilk)
+cc
+
+```
+#Eigenvalue 
+*untuk fungsi deskriminan yang pertama*
+menunjukan ada tidaknya multikolinearitas antar variabel. Didapatkan nilai Eigenvalue = 5,6404.Dikarenakan nilai eigenvalue tidak mendekati 0, maka tidak terjadi multikolinearitas antar variabel independen.
+
+*untuk fungsi deskriminan yang kedua*
+menunjukan ada  multikolinearitas antar variabel. Didapatkan nilai Eigenvalue = 0.19061.Dikarenakan nilai eigenvalue mendekati 0, maka tidak terjadi multikolinearitas antar variabel independen.
+
+
+#Canonical Corellation
+*Canonical Correlation pertama*
+(CC)=0.8495, artinya bahwa hubungan antara variabel diskriminan dengan variabel independen secara multivariat sebesar 0.8495 atau besarnya (CC)²= (0.8495)²= 0,721.
+#Jadi 
+dapat disimpulkan bahwa 72,1% variasi antara ketiga jenis Admid  dapat dijelaskan oleh variabel GPA dan GMAT ).
+
+
+*Memulai Analisis Diskriminan*
+
+
+*Analisis Diskriminan Dengan Menggunakan Package membentuk fungsi diskriminan*
+
+Linear Discriminant An. with Jacknifed Prediction
+
+```{r }
+library(MASS)
+fit <- lda(Admit~., data =  tugas)
+fit
+```
+berdasarkan hasil output, maka persamaan yang terbentuk adalah terbentuk satu persamaan :
+$$
+ycap1 = -5.008766354GPA-0.008568593GMAT\\
+ycap2 = 1.87668220GPA-0.01445106GMAT\\
+$$
+Kemudian akan dilakukan prediksi untuk menentukan kelas peluang anggota setiap kelas dan diskriminan linear, serta membandingkan data asli dengan data prediksi. dapat dijalankan dengan syntax sebagai berikut :
+
+```{r }
+#membuat prediksi 
+predik <-predict(fit,tugas)
+predik
+```
+Selanjutnya, kita bisa melihat seberapa banyak kesalahan klasifikasi yang dilakukan oleh model yang terbentuk.
+
+```{r }
+#confussion table 
+conf <-table(tugas$Admit,predict(fit)$class)
+conf
+```
+#hit Ratio
+```{r }
+#cek akurasinya dengan Hit Ratio   
+hit <- sum(diag(prop.table(conf)))
+hit
+```
+#APER 
+```{r }
+aper= 1-hit
+aper
+```
+```
+

@@ -1,0 +1,388 @@
+---
+title: "ANLISIS DESKRIMINAN"
+---
+
+*soal pertama*
+
+Empat pengukuran dilakukan pada dua spesies kutu
+kumbang (Lubischew 1962). jenis kumbang adalah
+
+jenis kumbangnya 
+1: Haltica Oleracea
+2: Haltica Carduorum
+
+x1 = jarak alur melintang dari batas posterior prothorax (μm),
+x2 = panjang elytra (dalam 0,01 mm),
+x3 = panjang sambungan antena kedua (μm),
+x4 = panjang sambungan antena ketiga (μm).
+
+Pertanyaan:
+(a) Tentukan vektor koefisien fungsi diskriminan.
+(b) Hitung uji-t untuk masing-masing variabel.
+
+#Anggapannya kita tidak membagi datanya untuk testing dan training
+
+```{r }
+library(readxl)
+library(dplyr)
+
+(datameasur <- read_excel("Pertemuan 13_2.xlsx"))#masukkan datanya 
+
+(oleracea<-filter(datameasur[1:4],datameasur$Haltica=="1"))#Partisi hanya jenis haltica oleracea
+
+(calduarum<-filter(datameasur[1:4],datameasur$Haltica=="2"))#Partisi hanya jenis haltica calduarum
+
+(n1 <- nrow(oleracea))#Jumlah Obs dari haltica olearacea
+(n2 <-nrow(calduarum))#Jumlah Obs dari haltica calduarum
+```
+*Uji Asumsi*
+*Multivariate Normal*
+```{r }
+library(MVN) # Uji multivariate normal jika skala datanya numerik 
+mvn(data = datameasur[,c(1:4)], multivariatePlot = "qq")
+```
+Dari grafik Chi-Square QQ Plot diatas, dapat dilihat bahwasanya secara umum terbentuk garis linear X = Y, maka dapat dikatakan bahwa data berdistribusi multivariate normal.
+
+*Matriks Ragam-peragam antar kategori sama*
+```{r }
+library(biotools)
+#melakukan uji statistik Box’s M di R dapat menggunakan fungsi boxM.
+boxM(data = datameasur[, c(1:4)], grouping = datameasur$Haltica)
+```
+Output diatas menunjukkan bahwa dengan tingkat signifikansi 5%, didapat keputusan untuk gagal tolak hipotesis nol sehingga tidak terdapat perbedaan matriks ragam peragamnya dan dapat digunakan model diskriminan linear
+
+
+*Terdapat perbedaan rata-rata antar kategori*
+H0 : Tidak terdapat perbedaan rata-rata skor diskriminan antar kelompok secara multivariat
+H1 : terdapat perbedaan rata-rata skor diskriminan antar kelompok secara multivariat
+
+```{r }
+
+(wilk <- manova(formula = cbind(datameasur$x1, datameasur$x2, datameasur$x3,datameasur$x4)~datameasur$Haltica))
+summary(object = wilk, test = "Wilks")
+```
+otput diatas menunjukkan bahwa dengan tingkat signifikansi 5%, didapat keputusan untuk menolak hipotesis nol atau dengan kata lain terdapat perbedaan rata-rata (nilai variabel prediktor) antar kategori
+
+Selain itu, untuk memeriksa korelasi dan multikolinieritas antar variabel independen dapat menjalankan perintah berikut
+
+```{r }
+#Correlation dan multikolinearity check
+kor<-cor(datameasur[,1:4])
+kor
+```
+Kemudian dilakukan canonical discriminant analysis (analisis diskriminan kanonik) untuk melihat hubungan antara variabel diskriminan dengan variabel independen secara multivariat
+
+```{r }
+library(candisc)
+#Canonical Correlation (CC)
+cc<-candisc(wilk)
+cc
+
+```
+#Eigenvalue 
+menunjukan ada tidaknya multikolinearitas antar variabel. Didapatkan nilai Eigenvalue = 3.4421.
+Dikarenakan nilai eigenvalue tidak mendekati 0, maka tidak terjadi multikolinearitas antar variabel independen.
+#Canonical Corellation
+Canonical Correlation (CC)=0.77488, artinya bahwa hubungan antara variabel diskriminan dengan variabel independen secara multivariat sebesar 077488 atau besarnya (CC)²= (0.77488)²= 0,600.
+
+#Jadi 
+dapat disimpulkan bahwa 60% variasi antara Haltica Oleracea dan Haltica Carduorum dapat dijelaskan oleh variabel X1, x2,x3 dan x4).
+
+
+*Memulai Analisis Diskriminan*
+
+*secara manual*
+*Hitung rata-rata*
+```{r }
+(xbaroleracea <-colMeans(oleracea))
+(xbarcalduarum <-colMeans(calduarum))
+```
+*Hitung Spool*
+```{r }
+(s.pool<-((n1-1)*cov(datameasur[,1:4])+(n2-
+1)*cov(datameasur[,1:4]))/(n1+n2-2))
+```
+*Hitung Koefisien a*
+
+```{r }
+(koef.a<-solve(s.pool)%*%(xbaroleracea-xbarcalduarum))
+```
+###Menghitung cut off/ cuting score###
+```{r }
+(m<-0.5*((xbaroleracea-xbarcalduarum)%*%solve(s.pool)%*%(xbaroleracea+xbarcalduarum)))
+
+```
+sehingga di peroleh persamaan pembeda 
+formulasimya ada di buku jhonson ya 
+
+```{r }
+y1 <- t(koef.a)%*%xbaroleracea
+y1
+y2 <-t(koef.a)%*%xbarcalduarum
+y2
+```
+*Analisis Diskriminan Dengan Menggunakan Package membentuk fungsi diskriminan*
+
+Linear Discriminant An. with Jacknifed Prediction
+
+```{r }
+library(MASS)
+fit <- lda(Haltica~., data =  datameasur)
+fit
+```
+berdasarkan hasil output, maka persamaan yang terbentuk adalah terbentuk satu persamaan :
+$$
+y cap = -0.09481540x1+0.04188462x2+0.01424428x3+0.03939467x4
+$$
+Kemudian akan dilakukan prediksi untuk menentukan kelas peluang anggota setiap kelas dan diskriminan linear, serta membandingkan data asli dengan data prediksi. dapat dijalankan dengan syntax sebagai berikut :
+
+```{r }
+#membuat prediksi 
+predik <-predict(fit,datameasur)
+predik
+```
+Selanjutnya, kita bisa melihat seberapa banyak kesalahan klasifikasi yang dilakukan oleh model yang terbentuk.
+
+```{r }
+#confussion table 
+conf <-table(datameasur$Haltica,predict(fit)$class)
+conf
+```
+#hit Ratio
+```{r }
+#cek akurasinya dengan Hit Ratio   
+hit <- sum(diag(prop.table(conf)))
+hit
+```
+#APER 
+```{r }
+aper= 1-hit
+aper
+```
+ 
+*Soal Kedua*
+*Pertanyaannya*
+
+Data yang digunakan pada tutorial ini menunjukkan komposisi kimia dari 48 
+spesimen tembikar Romawi-Inggris, ditentukan oleh spektrofotometri serapan 
+atom, untuk sembilan oksida (Tubb et all., 1980). Selain komposisi kimia pot, lokasi 
+tungku pembakaran di mana tembikar ditemukan juga dicatat. Untuk data ini, yang 
+menjadi perhatian adalah apakah tembikar memiliki komposisi kimia yang berbeda 
+terkait dengan lokasi tungku pembakaran. Dan komposisi apa yang menyebabkan 
+perbedaan tersebut?
+
+
+*jawab:*
+
+langkah-langkah:
+1.Menyiapkan data dengan input data di excel atau juga bisa langsung dari R
+```{r }
+
+# library yang digunakan dalam tutorial ini
+# jika belum terinstall, silakan diinstall terlebih dahulu kemudian diaktifkan librarynya
+library(MASS)
+library(stringi)
+library(tidyverse)
+library(caret)
+library(MVN)
+library(biotools)
+```
+
+*Import Data*
+
+```{r}
+pot <- read.csv("pertemuan 13.csv")
+knitr::kable(head(pot, 10))
+str(pot)
+```
+
+Ubah Target Data (kiln) menjadi tipe Factor
+
+```{r}
+pot$kiln <- as.factor(pot$kiln)
+summary(pot)
+```
+
+*Uji Manova Untuk Melihat Adanya Perbeda*
+```{r}
+mnv <- manova(cbind(Al2O3,Fe2O3,MgO,CaO,Na2O,K2O,TiO2,MnO,BaO)~kiln, 
+data=pot)
+summary(mnv)
+```
+Terlihat bahwa tolak H0 sehingga ada perbedaan yang signifikan
+*Uji Asumsi Analisis Diskriminan*
+
+*Uji Homogenitas*
+
+$$
+Hipotesis \ statistik:\\
+H_0 : \ Sigma_1 \ = \ sigma_2\ = \ sigma_3\\
+H_1 : \ Minimal\ ada \ satu \ yang \ berbeda\ sigma_l \ tidak\ sama \ dengan \ sigma_m\\
+
+$$
+```{r}
+
+boxM(pot[, -length(pot)], pot[, length(pot)])
+```
+
+Terlihat bahwa tidak memenuhi asumsi homogenitas (tolak H0). Namun pada 
+tutorial kali ini akan dianggap memenuhi asumsi homogenitas
+
+*Uji Normalitas*
+
+```{r}
+mvn(pot[, -length(pot)])
+```
+Terlihat bahwa data tidak semuanya berdistribusi normal. Tetapi pada tutorial 
+kali ini akan dianggap memenuhi asumsi normalitas.
+
+*Buat model*
+
+```{r}
+set.seed(123)
+k <- length(levels(pot$kiln))
+n <- nrow(pot)
+
+# data training sebanyak
+idx <- sample(1:n, 36)
+pot.tr <- pot[idx,] #data training
+pot.ts <- pot[-idx,] #data testing
+
+# Analisis Diskriminan
+fit<-lda(kiln~.,data=pot.tr)
+# Output dari analisis diskriminan
+fit
+```
+
+*Scores*
+
+```{r}
+
+zscore <- predict(fit,pot[,-10])
+knitr::kable(head(zscore$x, 10))
+```
+
+
+*Korelasi*
+
+Korelasi antara var original dengan discriminant score
+
+```{r}
+
+
+kor1 <- t(cor(zscore$x[,1],pot[,-10]))
+kor2 <- t(cor(zscore$x[,2],pot[,-10]))
+tabkor<-data.frame(kor1,kor2)
+tabkor
+
+```
+*Lakukan Prediksi Data Testing*
+
+```{r}
+pred <- predict(fit,pot.ts[,-10])
+pred
+```
+
+*Penilaian akurasi hasil prediksi*
+```{r}
+
+# percent correct for each category of k
+ct <- table(pot.ts$kiln, pred$class)
+ct
+```
+Terlihat bahwa model berhasil mengklasifikasikan semua data dengan benar
+
+```{r}
+
+# total percent correct
+sum(diag(prop.table(ct)))
+```
+*Plot LDA*
+```{r}
+lda.data <- cbind(pot.tr, predict(fit)$x)
+ggplot(lda.data, aes(LD1, LD2)) +
+geom_point(aes(color = as.factor(kiln))) +
+theme_minimal()
+```
+
+*SOAL 3*
+SOAL UAS APG 2020/2021 NOMOR 3
+```{r}
+#Yang diketahui soal
+(xbar.HM<-matrix(c(204.4,406.6),2))
+(xbar.M<-matrix(c(130,355),2))
+s11.HM<-270.4
+s22.HM<-117.6
+s11.M<-236.6
+s22.M<-92.9
+r12.HM<-0.5492
+r12.M<-0.4925
+```
+Pengerjaan:
+```{r}
+#Matrik ragam peragaman HM
+(s.HM<-matrix(c(s11.HM^2,r12.HM*s11.HM*s22.HM,r12.HM*s11.HM*s22.HM,s22.HM^2),2))
+#Matrik ragam peragam  M
+(s.M<-matrix(c(s11.M^2,r12.M*s11.M*s22.M,r12.M*s11.M*s22.M,s22.M^2),2))
+#masing- masing jumlah observasinya
+
+n1<-60
+n2<-45
+(sp<-((n1-1)/((n1-1)+(n2-1)))*s.HM+((n2-1)/((n1-1)+(n2-1)))*s.M)
+```
+```{r}
+##PERSAMAAN PEMBEDA##
+(acap<-t(xbar.HM-xbar.M)%*%solve(sp))
+```
+```{r}
+###Menghitung cut off###
+(m<-0.5*(t(xbar.HM-xbar.M)%*%solve(sp)%*%(xbar.HM+xbar.M)))
+
+x0<-matrix(c(150,400),2)
+(ycap0<-(acap)%*%x0)
+
+```
+EXAMPLE 11.7 JOHNSON HAL 627 (X~normal dan matriks covariance diasumsikan sama)
+```{r}
+
+library(rrcov)
+data("salmon")
+head(salmon)
+salmon<-salmon[ ,-1]
+summary(salmon)
+
+##Buat Subset alaska###
+(alaska<-subset(salmon, salmon$Origin=="Alaskan"))
+##Buat Subset Canadian###
+(canada<-subset(salmon, salmon$Origin=="Canadian"))
+
+###Running Plot###
+plot(alaska$Freshwater,alaska$Marine,pch=20,col=2,xlim=c(50,200),ylim=c(300,550),main="Plot of Scale Size of Salmon",xlab="Freshwater Scale diameter",ylab="Marine Scale Diameter")
+points(canada$Freshwater,canada$Marine,col=3,pch=15)
+legend("topright",legend=c("Alaskan Salmon","Canadian Salmon"),pch=c(20,15), col=c(2:3))
+
+###HItung group Means dan S pooled###
+n1<-nrow(alaska)
+n2<-nrow(canada)
+
+(alaska.means<-apply(alaska[,1:2],2,mean))
+(canada.means<-apply(canada[,1:2],2,mean))
+
+(alaska_cov<-cov(alaska[,1:2]))
+(canada_cov<-cov(canada[,1:2]))
+
+(sp<-((n1-1)/((n1-1)+(n2-1)))*alaska_cov+((n2-1)/((n1-1)+(n2-1)))*canada_cov)
+
+###Menghitung cut off###
+(m<-0.5*((alaska.means-canada.means)%*%solve(sp)%*%(alaska.means+canada.means)))
+
+(func<-(alaska.means-canada.means)%*%solve(sp))
+
+species.prediction<-apply(salmon[,1:2],1,function(y) {
+  func<-func%*%y
+  ifelse(func>m,"Alaska","Canadian")
+})
+
+species.prediction
+table(salmon$Origin,species.prediction,dnn = c("Actual Group","Predicted Group"))
+```
